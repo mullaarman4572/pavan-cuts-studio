@@ -259,7 +259,7 @@ export default function AdminDashboardPage() {
                 required
                 value={loginForm.username}
                 onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-                placeholder="admin"
+                placeholder="Enter username"
                 className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
               />
             </div>
@@ -292,22 +292,6 @@ export default function AdminDashboardPage() {
               {loggingIn ? 'Authenticating...' : 'Unlock Studio Dashboard'}
             </button>
           </form>
-
-          <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs text-zinc-400">
-            <div className="flex items-center justify-between gap-2">
-              <span>
-                Default login: <code className="text-[#F4E19C]">admin</code> /{' '}
-                <code className="text-[#F4E19C]">Cinema@2026</code>
-              </span>
-              <button
-                type="button"
-                onClick={() => setLoginForm({ username: 'admin', password: 'Cinema@2026' })}
-                className="rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-2.5 py-1 text-[11px] font-semibold text-[#F4E19C] hover:bg-[#D4AF37]/20"
-              >
-                Auto-Fill
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     );
