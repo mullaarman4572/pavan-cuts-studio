@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+npm-debug.log*
+
+# Private database and authentication
+server/data/
+
+# User uploaded media
+server/uploads/avatars/
+server/uploads/videos/
+server/uploads/thumbnails/
+
+# Keep website demo assets
+!server/uploads/seed/
