@@ -652,10 +652,10 @@ export function seedDatabase() {
   // 1. Seed Admin User if none exists
   const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admin_users').get().count;
   if (adminCount === 0) {
-    const defaultPass = process.env.ADMIN_PASSWORD || 'Cinema@2026';
+    const defaultPass = process.env.ADMIN_PASSWORD || 'PAVAN007';
     db.prepare(
       'INSERT INTO admin_users (username, password_hash, created_at) VALUES (?, ?, ?)'
-    ).run('admin', hashPassword(defaultPass), new Date().toISOString());
+    ).run('videowala_pavanya', hashPassword(defaultPass), new Date().toISOString());
   }
 
   // 2. Seed missing settings keys

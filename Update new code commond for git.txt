@@ -1,0 +1,9 @@
+====Update new code commond for git
+git add .
+git commit -m "Updated site"
+git push 
+
+
+
+
+
