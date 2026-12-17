@@ -48,12 +48,14 @@ export default function TestimonialsSection({ testimonials = [] }) {
 
               <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={item.avatar_url || '/uploads/seed/editor-portrait.png'}
-                    alt={item.client_name}
-                    loading="lazy"
-                    className="h-12 w-12 rounded-full border border-[#D4AF37]/40 object-cover"
-                  />
+                  {item.avatar_url && (
+                    <img
+                      src={item.avatar_url}
+                      alt={item.client_name}
+                      loading="lazy"
+                      className="h-12 w-12 rounded-full border border-[#D4AF37]/40 object-cover"
+                    />
+                  )}
                   <div>
                     <h4 className="font-display text-sm font-bold text-white">
                       {item.client_name}

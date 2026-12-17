@@ -1,8 +1,51 @@
-import { db, getSettingsMap, setSetting } from './db.js';
-import { hashPassword } from './auth.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { db } from './connection.js';
+import { fnGetSettingsMap, fnGetSystemConfigMap, fnSetSetting, fnSetSystemConfig } from './functions.js';
+import { spRegisterMediaAsset } from './procedures.js';
+import { hashPassword } from '../middleware/auth.js';
+import { UPLOADS_DIR } from '../config/env.js';
+
+const SYSTEM_CONFIG_DEFAULTS = [
+  { key: 'max_upload_mb', value: '250', description: 'Maximum allowed media upload file size (MB)' },
+  {
+    key: 'allowed_video_extensions',
+    value: 'mp4,mov,webm,m4v',
+    description: 'Comma-separated video extensions allowed for upload',
+  },
+  {
+    key: 'allowed_image_extensions',
+    value: 'jpg,jpeg,png,webp,gif',
+    description: 'Comma-separated image extensions allowed for upload',
+  },
+  {
+    key: 'uploads_cache_seconds',
+    value: '3600',
+    description: 'Browser cache max-age (seconds) for /uploads media files',
+  },
+  { key: 'session_ttl_days', value: '7', description: 'Admin login session lifetime in days' },
+  {
+    key: 'auth_max_attempts',
+    value: '12',
+    description: 'Maximum failed login/recovery attempts before rate limit',
+  },
+  {
+    key: 'auth_window_minutes',
+    value: '15',
+    description: 'Rate-limit window duration in minutes',
+  },
+  { key: 'default_video_duration', value: '0:25', description: 'Default duration label for new videos' },
+  { key: 'default_views_label', value: 'New', description: 'Default views badge for new videos' },
+  { key: 'default_album_emoji', value: '🎬', description: 'Default emoji when creating a new album' },
+  {
+    key: 'service_icons',
+    value: 'Film,Heart,Cake,Car,Clapperboard,Zap,Sparkles,Calendar,Share2',
+    description: 'Comma-separated Lucide icon keys available for Services',
+  },
+];
 
 const DEFAULT_SETTINGS = {
-  site_title: 'Pavan Cuts Studio',
+  site_title: 'Pavan Cuts Studio — Cinematic Instagram Reels & Event Video Editor',
   brand_mark: 'PAVAN CUTS',
   editor_name: 'Pavan Kumar',
   editor_tagline: 'CapCut Pro & Cinematic Instagram Reels Editor',
@@ -33,6 +76,41 @@ const DEFAULT_SETTINGS = {
   before_after_graded_video: '/uploads/seed/after-valley-graded.mp4',
   before_after_raw_image: '/uploads/seed/before-valley-raw.png',
   before_after_graded_image: '/uploads/seed/after-valley-graded.png',
+  hero_badge: 'CapCut Pro Studio',
+  hero_specs: '9:16 VERTICAL • 4K 60FPS • CUSTOM LUTs',
+  hero_headline_prefix: 'WE TURN YOUR',
+  hero_headline_highlight_1: 'MOMENTS',
+  hero_headline_middle: 'INTO',
+  hero_headline_highlight_2: 'CINEMATIC',
+  hero_headline_suffix: 'MEMORIES.',
+  hero_subtitle: 'Professional Video Editing | Instagram Reels | Cinematic Stories | Event Highlights',
+  hero_intro:
+    'Every moment has a story. We transform your special moments into unforgettable cinematic experiences.',
+  hero_primary_cta: 'View My Work',
+  hero_secondary_cta: 'Hire Me',
+  hero_showreel_label: 'Watch Showreel',
+  hero_showreel_sublabel: '9:16 REELS • 60FPS',
+  footer_tagline: 'CapCut Pro & Cinematic Reels Studio',
+  whatsapp_booking_intro: 'Hi {editor_name}, I would like to book a video edit!',
+  ticker_items: [
+    'CAR DELIVERY REELS',
+    'WEDDING CINEMA',
+    'KIDS BIRTHDAY',
+    'NAME CEREMONY',
+    'CAPCUT PRO VELOCITY',
+    'ANNIVERSARY FILMS',
+    'COLOR GRADING & LUTs',
+    'TRENDING AUDIO REELS',
+  ],
+  nav_links: [
+    { label: 'Collections', href: '#collections' },
+    { label: 'Showreel', href: '#showreel' },
+    { label: 'Before & After', href: '#before-after' },
+    { label: 'Services', href: '#services' },
+    { label: 'About', href: '#about' },
+    { label: 'Reviews', href: '#reviews' },
+    { label: 'Contact', href: '#contact' },
+  ],
 };
 
 const ALBUMS_SEED = [
@@ -648,92 +726,139 @@ const TESTIMONIALS_SEED = [
   },
 ];
 
-export function seedDatabase() {
-  // 1. Seed Admin User if none exists
-  const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admin_users').get().count;
-  if (adminCount === 0) {
-    const defaultPass = process.env.ADMIN_PASSWORD || 'PAVAN007';
-    db.prepare(
-      'INSERT INTO admin_users (username, password_hash, created_at) VALUES (?, ?, ?)'
-    ).run('videowala_pavanya', hashPassword(defaultPass), new Date().toISOString());
-  }
+function seedMediaAssetsIndex() {
+  const count = db.prepare('SELECT COUNT(*) AS count FROM media_assets').get().count;
+  if (count > 0) return;
 
-  // 2. Seed missing settings keys
-  const existingSettings = getSettingsMap();
-  for (const [key, val] of Object.entries(DEFAULT_SETTINGS)) {
-    if (existingSettings[key] === undefined) {
-      setSetting(key, val);
+  for (const folder of ['seed', 'videos', 'thumbnails', 'avatars']) {
+    const dir = path.join(UPLOADS_DIR, folder);
+    if (!fs.existsSync(dir)) continue;
+    for (const filename of fs.readdirSync(dir)) {
+      const fullPath = path.join(dir, filename);
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) continue;
+      const ext = path.extname(filename).toLowerCase();
+      const mimeType =
+        ext === '.mp4' || ext === '.mov' || ext === '.webm' || ext === '.m4v'
+          ? `video/${ext.slice(1)}`
+          : `image/${ext.slice(1) || 'png'}`;
+      spRegisterMediaAsset({
+        folder,
+        filename,
+        url: `/uploads/${folder}/${filename}`,
+        mime_type: mimeType,
+        size_bytes: stat.size,
+      });
     }
   }
+}
 
-  // 3. Seed Albums & Videos if empty
-  const albumCount = db.prepare('SELECT COUNT(*) AS count FROM albums').get().count;
-  if (albumCount === 0) {
-    const insertAlbum = db.prepare(`
-      INSERT INTO albums (slug, title, emoji, description, cover_image, cover_video, subcategories, sort_order, is_featured, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
-    `);
-    const insertVideo = db.prepare(`
-      INSERT INTO videos (album_id, title, description, subcategory, thumbnail_url, video_url, instagram_url, duration, views_label, is_showreel, is_instagram_highlight, sort_order, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
+export function seedDatabase() {
+  db.exec('BEGIN IMMEDIATE;');
+  try {
+    // 1. Seed system_config defaults (without overwriting user edits)
+    const { map: existingConfig } = fnGetSystemConfigMap();
+    for (const item of SYSTEM_CONFIG_DEFAULTS) {
+      if (existingConfig[item.key] === undefined) {
+        fnSetSystemConfig(item.key, item.value, item.description);
+      }
+    }
 
-    const now = new Date().toISOString();
-    ALBUMS_SEED.forEach((album, idx) => {
-      const info = insertAlbum.run(
-        album.slug,
-        album.title,
-        album.emoji,
-        album.description,
-        album.cover_image,
-        album.cover_video,
-        JSON.stringify(album.subcategories),
-        idx + 1,
-        now
-      );
-      const albumId = Number(info.lastInsertRowid);
-      album.videos.forEach((vid, vIdx) => {
-        insertVideo.run(
-          albumId,
-          vid.title,
-          vid.description,
-          vid.subcategory,
-          vid.thumbnail_url,
-          vid.video_url,
-          vid.instagram_url,
-          vid.duration,
-          vid.views_label,
-          vid.is_showreel,
-          vid.is_instagram_highlight,
-          vIdx + 1,
+    // 2. Seed Admin User if none exists
+    const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admin_users').get().count;
+    if (adminCount === 0) {
+      const defaultUser = (process.env.ADMIN_USERNAME || 'Videowala_pavanya').trim();
+      const defaultPass = process.env.ADMIN_PASSWORD || 'PAVAN007';
+      db.prepare(
+        'INSERT INTO admin_users (username, password_hash, created_at) VALUES (?, ?, ?)'
+      ).run(defaultUser, hashPassword(defaultPass), new Date().toISOString());
+    }
+
+    // 3. Seed missing settings keys (CMS fields)
+    const existingSettings = fnGetSettingsMap();
+    for (const [key, val] of Object.entries(DEFAULT_SETTINGS)) {
+      if (existingSettings[key] === undefined) {
+        fnSetSetting(key, val);
+      }
+    }
+
+    // 4. Seed Albums & Videos if empty
+    const albumCount = db.prepare('SELECT COUNT(*) AS count FROM albums').get().count;
+    if (albumCount === 0) {
+      const insertAlbum = db.prepare(`
+        INSERT INTO albums (slug, title, emoji, description, cover_image, cover_video, subcategories, sort_order, is_featured, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+      `);
+      const insertVideo = db.prepare(`
+        INSERT INTO videos (album_id, title, description, subcategory, thumbnail_url, video_url, instagram_url, duration, views_label, is_showreel, is_instagram_highlight, sort_order, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+
+      const now = new Date().toISOString();
+      ALBUMS_SEED.forEach((album, idx) => {
+        const info = insertAlbum.run(
+          album.slug,
+          album.title,
+          album.emoji,
+          album.description,
+          album.cover_image,
+          album.cover_video,
+          JSON.stringify(album.subcategories),
+          idx + 1,
           now
         );
+        const albumId = Number(info.lastInsertRowid);
+        album.videos.forEach((vid, vIdx) => {
+          insertVideo.run(
+            albumId,
+            vid.title,
+            vid.description,
+            vid.subcategory,
+            vid.thumbnail_url,
+            vid.video_url,
+            vid.instagram_url,
+            vid.duration,
+            vid.views_label,
+            vid.is_showreel,
+            vid.is_instagram_highlight,
+            vIdx + 1,
+            now
+          );
+        });
       });
-    });
-  }
+    }
 
-  // 4. Seed Services if empty
-  const serviceCount = db.prepare('SELECT COUNT(*) AS count FROM services').get().count;
-  if (serviceCount === 0) {
-    const insertService = db.prepare(`
-      INSERT INTO services (title, icon, description, turnaround, starting_price, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    SERVICES_SEED.forEach((s, idx) => {
-      insertService.run(s.title, s.icon, s.description, s.turnaround, s.starting_price, idx + 1);
-    });
-  }
+    // 5. Seed Services if empty
+    const serviceCount = db.prepare('SELECT COUNT(*) AS count FROM services').get().count;
+    if (serviceCount === 0) {
+      const insertService = db.prepare(`
+        INSERT INTO services (title, icon, description, turnaround, starting_price, sort_order)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      SERVICES_SEED.forEach((s, idx) => {
+        insertService.run(s.title, s.icon, s.description, s.turnaround, s.starting_price, idx + 1);
+      });
+    }
 
-  // 5. Seed Testimonials if empty
-  const testCount = db.prepare('SELECT COUNT(*) AS count FROM testimonials').get().count;
-  if (testCount === 0) {
-    const insertTestimonial = db.prepare(`
-      INSERT INTO testimonials (client_name, client_role, avatar_url, rating, review, event_type, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    const now = new Date().toISOString();
-    TESTIMONIALS_SEED.forEach((t) => {
-      insertTestimonial.run(t.client_name, t.client_role, t.avatar_url, t.rating, t.review, t.event_type, now);
-    });
+    // 6. Seed Testimonials if empty
+    const testCount = db.prepare('SELECT COUNT(*) AS count FROM testimonials').get().count;
+    if (testCount === 0) {
+      const insertTestimonial = db.prepare(`
+        INSERT INTO testimonials (client_name, client_role, avatar_url, rating, review, event_type, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `);
+      const now = new Date().toISOString();
+      TESTIMONIALS_SEED.forEach((t) => {
+        insertTestimonial.run(t.client_name, t.client_role, t.avatar_url, t.rating, t.review, t.event_type, now);
+      });
+    }
+
+    // 7. Index existing media files into media_assets if empty
+    seedMediaAssetsIndex();
+
+    db.exec('COMMIT;');
+  } catch (err) {
+    db.exec('ROLLBACK;');
+    throw err;
   }
 }

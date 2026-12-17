@@ -17,6 +17,8 @@ import {
   Star,
   CheckCircle2,
   X,
+  Database,
+  Copy,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import AdminMediaField from '../components/AdminMediaField';
@@ -27,16 +29,24 @@ const TABS = [
   { id: 'videos', label: 'Videos & Reels', icon: Video },
   { id: 'services', label: 'Services & Reviews', icon: Briefcase },
   { id: 'settings', label: 'Profile & Social', icon: Settings },
+  { id: 'system', label: 'System & Media', icon: Database },
 ];
-
-const SERVICE_ICONS = ['Film', 'Heart', 'Cake', 'Car', 'Clapperboard', 'Zap', 'Sparkles', 'Calendar', 'Share2'];
 
 export default function AdminDashboardPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [adminUsername, setAdminUsername] = useState('');
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const [loginError, setLoginError] = useState('');
+  const [loginNotice, setLoginNotice] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotForm, setForgotForm] = useState({
+    username: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [resettingPassword, setResettingPassword] = useState(false);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [stats, setStats] = useState(null);
@@ -46,6 +56,10 @@ export default function AdminDashboardPage() {
   const [testimonials, setTestimonials] = useState([]);
   const [inquiries, setInquiries] = useState([]);
   const [settings, setSettings] = useState({});
+  const [systemConfig, setSystemConfig] = useState({});
+  const [systemConfigRows, setSystemConfigRows] = useState([]);
+  const [mediaAssets, setMediaAssets] = useState([]);
+  const [mediaFolderFilter, setMediaFolderFilter] = useState('all');
   const [toast, setToast] = useState('');
 
   // Modal / Form states
@@ -54,7 +68,11 @@ export default function AdminDashboardPage() {
   const [serviceModal, setServiceModal] = useState(null);
   const [reviewModal, setReviewModal] = useState(null);
   const [videoAlbumFilter, setVideoAlbumFilter] = useState('all');
-  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
+  const [credentialsForm, setCredentialsForm] = useState({
+    currentPassword: '',
+    newUsername: '',
+    newPassword: '',
+  });
 
   const showToast = (msg) => {
     setToast(msg);
@@ -62,13 +80,16 @@ export default function AdminDashboardPage() {
   };
 
   const loadAllAdminData = useCallback(async () => {
-    const [statsRes, albumsRes, videosRes, portfolioRes, inquiriesRes] = await Promise.all([
-      api.getAdminStats(),
-      api.getAdminAlbums(),
-      api.getAdminVideos(),
-      api.getPortfolio(),
-      api.getInquiries(),
-    ]);
+    const [statsRes, albumsRes, videosRes, portfolioRes, inquiriesRes, sysRes, mediaRes] =
+      await Promise.all([
+        api.getAdminStats(),
+        api.getAdminAlbums(),
+        api.getAdminVideos(),
+        api.getPortfolio(),
+        api.getInquiries(),
+        api.getSystemConfig(),
+        api.getMediaAssets('all'),
+      ]);
     setStats(statsRes);
     setAlbums(albumsRes);
     setVideos(videosRes);
@@ -76,6 +97,15 @@ export default function AdminDashboardPage() {
     setTestimonials(portfolioRes.testimonials || []);
     setSettings(portfolioRes.settings || {});
     setInquiries(inquiriesRes);
+    setSystemConfig(sysRes?.map || {});
+    setSystemConfigRows(sysRes?.rows || []);
+    setMediaAssets(mediaRes || []);
+  }, []);
+
+  const syncAuthUser = useCallback((res) => {
+    const username = res?.user?.username || '';
+    setAdminUsername(username);
+    setCredentialsForm((prev) => ({ ...prev, newUsername: username }));
   }, []);
 
   useEffect(() => {
@@ -84,18 +114,21 @@ export default function AdminDashboardPage() {
       .then((res) => {
         setAuthenticated(Boolean(res.authenticated));
         if (res.authenticated) {
+          syncAuthUser(res);
           loadAllAdminData().catch(() => {});
         }
       })
       .finally(() => setAuthChecked(true));
-  }, [loadAllAdminData]);
+  }, [loadAllAdminData, syncAuthUser]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoggingIn(true);
     setLoginError('');
+    setLoginNotice('');
     try {
-      await api.login(loginForm.username, loginForm.password);
+      const res = await api.login(loginForm.username, loginForm.password);
+      syncAuthUser(res);
       setAuthenticated(true);
       await loadAllAdminData();
     } catch (err) {
@@ -105,9 +138,36 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginNotice('');
+    if (forgotForm.newPassword !== forgotForm.confirmPassword) {
+      setLoginError('New password and confirm password do not match.');
+      return;
+    }
+    setResettingPassword(true);
+    try {
+      const res = await api.forgotPassword({
+        username: forgotForm.username.trim(),
+        newPassword: forgotForm.newPassword,
+        confirmPassword: forgotForm.confirmPassword,
+      });
+      setLoginForm({ username: res.username || forgotForm.username.trim(), password: '' });
+      setForgotForm({ username: '', newPassword: '', confirmPassword: '' });
+      setForgotMode(false);
+      setLoginNotice(res.message || 'Password updated! Sign in with your new password.');
+    } catch (err) {
+      setLoginError(err.message || 'Password reset failed');
+    } finally {
+      setResettingPassword(false);
+    }
+  };
+
   const handleLogout = async () => {
     await api.logout();
     setAuthenticated(false);
+    setAdminUsername('');
   };
 
   // Save Album
@@ -200,20 +260,56 @@ export default function AdminDashboardPage() {
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     try {
-      const updated = await api.updateSettings(settings);
+      const payload = {
+        ...settings,
+        tools_used: Array.isArray(settings.tools_used)
+          ? settings.tools_used
+          : String(settings.tools_used || '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+        ticker_items: Array.isArray(settings.ticker_items)
+          ? settings.ticker_items
+          : String(settings.ticker_items || '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+      };
+      const updated = await api.updateSettings(payload);
       setSettings(updated);
-      showToast('Studio profile & social settings saved!');
+      showToast('Studio profile, CMS & social settings saved!');
     } catch (err) {
       showToast(err.message);
     }
   };
 
-  const handleChangePassword = async (e) => {
+  const handleSaveSystemConfig = async (e) => {
     e.preventDefault();
     try {
-      await api.changePassword(passwordForm.currentPassword, passwordForm.newPassword);
-      setPasswordForm({ currentPassword: '', newPassword: '' });
-      showToast('Admin password updated!');
+      const res = await api.updateSystemConfig(systemConfig);
+      setSystemConfig(res?.map || {});
+      setSystemConfigRows(res?.rows || []);
+      showToast('System configuration saved to database!');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const handleUpdateCredentials = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api.updateCredentials({
+        currentPassword: credentialsForm.currentPassword,
+        newUsername: credentialsForm.newUsername,
+        newPassword: credentialsForm.newPassword,
+      });
+      syncAuthUser(res);
+      setCredentialsForm({
+        currentPassword: '',
+        newUsername: res?.user?.username || credentialsForm.newUsername,
+        newPassword: '',
+      });
+      showToast('Admin security credentials updated!');
     } catch (err) {
       showToast(err.message);
     }
@@ -249,49 +345,156 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
 
-          <form onSubmit={handleLogin} className="mt-7 space-y-4">
-            <div>
-              <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                Username
-              </label>
-              <input
-                type="text"
-                required
-                value={loginForm.username}
-                onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-                placeholder="Enter username"
-                className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
-              />
-            </div>
+          {!forgotMode ? (
+            <form onSubmit={handleLogin} className="mt-7 space-y-4">
+              <div>
+                <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={loginForm.username}
+                  onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                  placeholder="Enter username"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
 
-            <div>
-              <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                value={loginForm.password}
-                onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                placeholder="••••••••"
-                className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
-              />
-            </div>
+              <div>
+                <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={loginForm.password}
+                  onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
 
-            {loginError && (
-              <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
-                {loginError}
+              {loginNotice && (
+                <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
+                  {loginNotice}
+                </p>
+              )}
+
+              {loginError && (
+                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+                  {loginError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loggingIn}
+                className="w-full rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F4E19C] to-[#D4AF37] py-3.5 text-xs font-extrabold uppercase tracking-widest text-black shadow-lg transition hover:brightness-105 disabled:opacity-60"
+              >
+                {loggingIn ? 'Authenticating...' : 'Unlock Studio Dashboard'}
+              </button>
+
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginError('');
+                    setLoginNotice('');
+                    setForgotForm({
+                      username: loginForm.username || '',
+                      newPassword: '',
+                      confirmPassword: '',
+                    });
+                    setForgotMode(true);
+                  }}
+                  className="text-xs font-medium text-[#F4E19C]/90 underline-offset-4 transition hover:text-[#F4E19C] hover:underline"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleForgotPassword} className="mt-7 space-y-4">
+              <p className="rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/10 px-4 py-3 text-xs leading-relaxed text-zinc-300">
+                Enter your exact existing <strong className="text-[#F4E19C]">Admin Username</strong>{' '}
+                to set a new password.
               </p>
-            )}
 
-            <button
-              type="submit"
-              disabled={loggingIn}
-              className="w-full rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F4E19C] to-[#D4AF37] py-3.5 text-xs font-extrabold uppercase tracking-widest text-black shadow-lg transition hover:brightness-105 disabled:opacity-60"
-            >
-              {loggingIn ? 'Authenticating...' : 'Unlock Studio Dashboard'}
-            </button>
-          </form>
+              <div>
+                <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                  Existing Username *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={forgotForm.username}
+                  onChange={(e) => setForgotForm({ ...forgotForm, username: e.target.value })}
+                  placeholder="Enter your admin username"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                  New Password * (min 6 chars)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={forgotForm.newPassword}
+                  onChange={(e) => setForgotForm({ ...forgotForm, newPassword: e.target.value })}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                  Confirm New Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={forgotForm.confirmPassword}
+                  onChange={(e) =>
+                    setForgotForm({ ...forgotForm, confirmPassword: e.target.value })
+                  }
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+                />
+              </div>
+
+              {loginError && (
+                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+                  {loginError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={resettingPassword}
+                className="w-full rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F4E19C] to-[#D4AF37] py-3.5 text-xs font-extrabold uppercase tracking-widest text-black shadow-lg transition hover:brightness-105 disabled:opacity-60"
+              >
+                {resettingPassword ? 'Updating Password...' : 'Reset Password'}
+              </button>
+
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginError('');
+                    setForgotMode(false);
+                  }}
+                  className="text-xs text-zinc-400 transition hover:text-white"
+                >
+                  ← Back to Sign In
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -303,6 +506,16 @@ export default function AdminDashboardPage() {
       : videos.filter((v) => String(v.album_id) === String(videoAlbumFilter));
 
   const selectedModalAlbum = albums.find((a) => String(a.id) === String(videoModal?.album_id));
+  const serviceIcons = String(
+    systemConfig.service_icons || 'Film,Heart,Cake,Car,Clapperboard,Zap,Sparkles,Calendar,Share2'
+  )
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const filteredMediaAssets =
+    mediaFolderFilter === 'all'
+      ? mediaAssets
+      : mediaAssets.filter((m) => m.folder === mediaFolderFilter);
 
   return (
     <div className="min-h-screen bg-[#070709] text-[#F5F5F7]">
@@ -494,9 +707,9 @@ export default function AdminDashboardPage() {
                 onClick={() =>
                   setAlbumModal({
                     title: '',
-                    emoji: '🎬',
+                    emoji: systemConfig.default_album_emoji || '🎬',
                     description: '',
-                    cover_image: '/uploads/seed/trending-reels.png',
+                    cover_image: settings.hero_poster_url || '',
                     cover_video: '',
                     subcategories: 'Highlights, Cinematic Reels',
                     sort_order: albums.length + 1,
@@ -606,11 +819,11 @@ export default function AdminDashboardPage() {
                       title: '',
                       description: '',
                       subcategory: albums[0]?.subcategories?.[0] || 'Highlights',
-                      thumbnail_url: albums[0]?.cover_image || '/uploads/seed/trending-reels.png',
-                      video_url: '/uploads/seed/reel-trending-1.mp4',
-                      instagram_url: settings.instagram_url || 'https://instagram.com',
-                      duration: '0:25',
-                      views_label: 'New',
+                      thumbnail_url: albums[0]?.cover_image || settings.hero_poster_url || '',
+                      video_url: albums[0]?.cover_video || settings.hero_video_url || '',
+                      instagram_url: settings.instagram_url || '',
+                      duration: systemConfig.default_video_duration || '0:25',
+                      views_label: systemConfig.default_views_label || 'New',
                       is_showreel: false,
                       is_instagram_highlight: false,
                     })
@@ -709,10 +922,10 @@ export default function AdminDashboardPage() {
                   onClick={() =>
                     setServiceModal({
                       title: '',
-                      icon: 'Film',
+                      icon: serviceIcons[0] || 'Film',
                       description: '',
                       turnaround: '24–48 hrs',
-                      starting_price: '₹1,499',
+                      starting_price: 'Custom Quote',
                     })
                   }
                   className="inline-flex items-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-extrabold uppercase text-black"
@@ -772,7 +985,7 @@ export default function AdminDashboardPage() {
                     setReviewModal({
                       client_name: '',
                       client_role: 'Verified Client',
-                      avatar_url: '/uploads/seed/editor-portrait.png',
+                      avatar_url: settings.editor_avatar || '',
                       rating: 5,
                       review: '',
                       event_type: 'Instagram Reel',
@@ -1031,6 +1244,264 @@ export default function AdminDashboardPage() {
                 accept="video/*"
               />
 
+              <AdminMediaField
+                label="Hero Poster Image"
+                value={settings.hero_poster_url}
+                onChange={(v) => setSettings({ ...settings, hero_poster_url: v })}
+                folder="thumbnails"
+                accept="image/*"
+              />
+
+              <div className="space-y-4 border-t border-white/10 pt-5">
+                <h3 className="font-display text-lg font-bold text-[#F4E19C]">
+                  Website CMS Copy &amp; Labels
+                </h3>
+
+                <div>
+                  <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                    Site Title (Browser Tab)
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.site_title || ''}
+                    onChange={(e) => setSettings({ ...settings, site_title: e.target.value })}
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Hero Badge
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_badge || ''}
+                      onChange={(e) => setSettings({ ...settings, hero_badge: e.target.value })}
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Hero Specs Strip
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_specs || ''}
+                      onChange={(e) => setSettings({ ...settings, hero_specs: e.target.value })}
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-5">
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[10px] uppercase text-zinc-400">
+                      Headline 1
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_headline_prefix || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_headline_prefix: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[10px] uppercase text-[#F4E19C]">
+                      Gold Word
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_headline_highlight_1 || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_headline_highlight_1: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[10px] uppercase text-zinc-400">
+                      Middle
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_headline_middle || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_headline_middle: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[10px] uppercase text-[#DFB8FF]">
+                      Italic Word
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_headline_highlight_2 || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_headline_highlight_2: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[10px] uppercase text-zinc-400">
+                      End Word
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_headline_suffix || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_headline_suffix: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                    Hero Subtitle
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.hero_subtitle || ''}
+                    onChange={(e) => setSettings({ ...settings, hero_subtitle: e.target.value })}
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                    Hero Intro Paragraph
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={settings.hero_intro || ''}
+                    onChange={(e) => setSettings({ ...settings, hero_intro: e.target.value })}
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-4">
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Primary CTA
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_primary_cta || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_primary_cta: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Secondary CTA
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_secondary_cta || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_secondary_cta: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Showreel Label
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_showreel_label || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_showreel_label: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Showreel Sublabel
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.hero_showreel_sublabel || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, hero_showreel_sublabel: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Tools Used (comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        Array.isArray(settings.tools_used)
+                          ? settings.tools_used.join(', ')
+                          : settings.tools_used || ''
+                      }
+                      onChange={(e) => setSettings({ ...settings, tools_used: e.target.value })}
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Ticker Strip Items (comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        Array.isArray(settings.ticker_items)
+                          ? settings.ticker_items.join(', ')
+                          : settings.ticker_items || ''
+                      }
+                      onChange={(e) => setSettings({ ...settings, ticker_items: e.target.value })}
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Footer Tagline
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.footer_tagline || ''}
+                      onChange={(e) => setSettings({ ...settings, footer_tagline: e.target.value })}
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      WhatsApp Booking Intro
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.whatsapp_booking_intro || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, whatsapp_booking_intro: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <AdminMediaField
                   label="Before (Raw LOG) Video"
@@ -1070,48 +1541,202 @@ export default function AdminDashboardPage() {
               </button>
             </form>
 
-            {/* Change Password Card */}
+            {/* Security & Credentials Card */}
             <form
-              onSubmit={handleChangePassword}
+              onSubmit={handleUpdateCredentials}
               className="glass-panel h-fit space-y-4 rounded-3xl border border-white/10 p-6 lg:col-span-4"
             >
-              <h3 className="font-display text-lg font-bold text-white">Security &amp; Password</h3>
+              <h3 className="font-display text-lg font-bold text-white">
+                Security &amp; Credentials
+              </h3>
+
+              {adminUsername && (
+                <p className="text-xs text-zinc-400">
+                  Signed in as <code className="text-[#F4E19C]">{adminUsername}</code>
+                </p>
+              )}
+
               <div>
                 <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
-                  Current Password
+                  Current Password *
                 </label>
                 <input
                   type="password"
                   required
-                  value={passwordForm.currentPassword}
+                  value={credentialsForm.currentPassword}
                   onChange={(e) =>
-                    setPasswordForm({ ...passwordForm, currentPassword: e.target.value })
+                    setCredentialsForm({ ...credentialsForm, currentPassword: e.target.value })
                   }
+                  placeholder="Required to confirm changes"
                   className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
                 />
               </div>
+
+              <div>
+                <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                  Admin Username
+                </label>
+                <input
+                  type="text"
+                  minLength={3}
+                  maxLength={40}
+                  value={credentialsForm.newUsername}
+                  onChange={(e) =>
+                    setCredentialsForm({ ...credentialsForm, newUsername: e.target.value })
+                  }
+                  placeholder="Enter new username"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
+                />
+              </div>
+
               <div>
                 <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
                   New Password (min 6 chars)
                 </label>
                 <input
                   type="password"
-                  required
                   minLength={6}
-                  value={passwordForm.newPassword}
+                  value={credentialsForm.newPassword}
                   onChange={(e) =>
-                    setPasswordForm({ ...passwordForm, newPassword: e.target.value })
+                    setCredentialsForm({ ...credentialsForm, newPassword: e.target.value })
                   }
+                  placeholder="Leave blank to keep current"
                   className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-sm text-white"
                 />
               </div>
+
               <button
                 type="submit"
                 className="w-full rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/15 py-3 text-xs font-bold uppercase tracking-wider text-[#F4E19C] hover:bg-[#D4AF37]/25"
               >
-                Update Password
+                Update Security Settings
               </button>
             </form>
+          </div>
+        )}
+
+        {/* TAB 6: SYSTEM CONFIG & MEDIA ASSETS */}
+        {activeTab === 'system' && (
+          <div className="grid gap-8 lg:grid-cols-12">
+            {/* System Config Form */}
+            <form
+              onSubmit={handleSaveSystemConfig}
+              className="glass-panel space-y-4 rounded-3xl border border-white/10 p-6 sm:p-8 lg:col-span-5"
+            >
+              <div>
+                <h2 className="font-display text-2xl font-bold text-white">
+                  Runtime &amp; Upload Limits
+                </h2>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Stored in the <code className="text-[#F4E19C]">system_config</code> database
+                  table. Changes apply immediately to uploads, rate limits, and sessions.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {systemConfigRows.map((row) => (
+                  <div key={row.key}>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-[#F4E19C]">
+                      {row.key}
+                    </label>
+                    {row.description && (
+                      <p className="mb-1 text-[11px] text-zinc-400">{row.description}</p>
+                    )}
+                    <input
+                      type="text"
+                      value={systemConfig[row.key] ?? ''}
+                      onChange={(e) =>
+                        setSystemConfig({ ...systemConfig, [row.key]: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2 text-xs text-white focus:border-[#D4AF37] focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#F4E19C] py-3.5 text-xs font-extrabold uppercase tracking-widest text-black"
+              >
+                Save Database System Config
+              </button>
+            </form>
+
+            {/* Media Assets Library */}
+            <div className="glass-panel space-y-4 rounded-3xl border border-white/10 p-6 sm:p-8 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-white">
+                    Media Assets Vault ({filteredMediaAssets.length})
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    Registered files from the <code className="text-[#F4E19C]">media_assets</code>{' '}
+                    table.
+                  </p>
+                </div>
+                <select
+                  value={mediaFolderFilter}
+                  onChange={(e) => setMediaFolderFilter(e.target.value)}
+                  className="rounded-xl border border-white/10 bg-[#101018] px-3 py-2 text-xs text-white"
+                >
+                  <option value="all">All Folders</option>
+                  <option value="seed">seed</option>
+                  <option value="videos">videos</option>
+                  <option value="thumbnails">thumbnails</option>
+                  <option value="avatars">avatars</option>
+                </select>
+              </div>
+
+              <div className="max-h-[700px] space-y-2.5 overflow-y-auto pr-1">
+                {filteredMediaAssets.map((asset) => (
+                  <div
+                    key={asset.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-white/10 bg-black/40 p-3.5 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-[#D4AF37]/15 px-2 py-0.5 font-mono-code text-[10px] uppercase text-[#F4E19C]">
+                          {asset.folder}
+                        </span>
+                        <span className="truncate text-xs font-semibold text-white">
+                          {asset.filename}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate font-mono-code text-[11px] text-zinc-400">
+                        {asset.url} • {(Number(asset.size_bytes || 0) / (1024 * 1024)).toFixed(2)} MB
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(asset.url);
+                          showToast(`Copied ${asset.url}`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 hover:border-[#D4AF37]/40"
+                      >
+                        <Copy className="h-3 w-3" />
+                        Copy URL
+                      </button>
+                      {asset.folder !== 'seed' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await api.deleteMediaAsset(asset.id);
+                            showToast('Media asset deleted');
+                            loadAllAdminData();
+                          }}
+                          className="rounded-xl border border-red-500/30 bg-red-500/10 p-1.5 text-red-300 hover:bg-red-500/20"
+                          aria-label={`Delete ${asset.filename}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </main>
@@ -1397,7 +2022,7 @@ export default function AdminDashboardPage() {
                 onChange={(e) => setServiceModal({ ...serviceModal, icon: e.target.value })}
                 className="rounded-xl border border-white/10 bg-[#0D0D14] px-3 py-2.5 text-xs text-white"
               >
-                {SERVICE_ICONS.map((ic) => (
+                {serviceIcons.map((ic) => (
                   <option key={ic} value={ic}>
                     {ic}
                   </option>

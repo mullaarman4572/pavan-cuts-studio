@@ -3,10 +3,23 @@ import { Play, ArrowDown, Instagram, Sparkles, ArrowUpRight } from 'lucide-react
 import MagneticButton from './MagneticButton';
 
 export default function HeroSection({ settings, onPlayShowreel }) {
-  const heroVideo = settings?.hero_video_url || '/uploads/seed/hero-cinema.mp4';
-  const heroPoster = settings?.hero_poster_url || '/uploads/seed/car-delivery.png';
-  const instagramUrl = settings?.instagram_url || 'https://instagram.com/Videowala_Pavanya';
-  const instagramHandle = settings?.instagram_username || '@Videowala_Pavanya';
+  const heroVideo = settings?.hero_video_url || '';
+  const heroPoster = settings?.hero_poster_url || '';
+  const instagramUrl = settings?.instagram_url || '';
+  const instagramHandle = settings?.instagram_username || '';
+  const heroBadge = settings?.hero_badge || '';
+  const heroSpecs = settings?.hero_specs || '';
+  const headlinePrefix = settings?.hero_headline_prefix || '';
+  const headlineHighlight1 = settings?.hero_headline_highlight_1 || '';
+  const headlineMiddle = settings?.hero_headline_middle || '';
+  const headlineHighlight2 = settings?.hero_headline_highlight_2 || '';
+  const headlineSuffix = settings?.hero_headline_suffix || '';
+  const heroSubtitle = settings?.hero_subtitle || '';
+  const heroIntro = settings?.hero_intro || '';
+  const primaryCta = settings?.hero_primary_cta || 'View My Work';
+  const secondaryCta = settings?.hero_secondary_cta || 'Hire Me';
+  const showreelLabel = settings?.hero_showreel_label || 'Watch Showreel';
+  const showreelSublabel = settings?.hero_showreel_sublabel || '';
 
   const scrollTo = (selector) => {
     document.querySelector(selector)?.scrollIntoView({ behavior: 'smooth' });
@@ -47,12 +60,14 @@ export default function HeroSection({ settings, onPlayShowreel }) {
             >
               <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-[#F4E19C]">
                 <Sparkles className="h-3.5 w-3.5 text-[#D4AF37]" />
-                CapCut Pro Studio
+                {heroBadge}
               </span>
-              <span className="h-3 w-px bg-white/15" />
-              <span className="font-mono-code text-[11px] text-zinc-300">
-                9:16 VERTICAL • 4K 60FPS • CUSTOM LUTs
-              </span>
+              {heroSpecs && (
+                <>
+                  <span className="h-3 w-px bg-white/15" />
+                  <span className="font-mono-code text-[11px] text-zinc-300">{heroSpecs}</span>
+                </>
+              )}
             </motion.div>
 
             {/* Main Heading */}
@@ -62,38 +77,41 @@ export default function HeroSection({ settings, onPlayShowreel }) {
               transition={{ duration: 0.75, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
               className="font-display text-4xl font-extrabold leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl"
             >
-              WE TURN YOUR{' '}
+              {headlinePrefix}{' '}
               <span className="bg-gradient-to-r from-[#F4E19C] via-[#D4AF37] to-[#E6B800] bg-clip-text text-transparent">
-                MOMENTS
+                {headlineHighlight1}
               </span>{' '}
               <br className="hidden sm:block" />
-              INTO{' '}
+              {headlineMiddle}{' '}
               <span className="font-serif-accent font-normal italic tracking-normal text-[#DFB8FF]">
-                CINEMATIC
+                {headlineHighlight2}
               </span>{' '}
-              MEMORIES.
+              {headlineSuffix}
             </motion.h1>
 
             {/* Subtitle */}
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.25 }}
-              className="font-mono-code mt-6 text-xs font-medium uppercase tracking-[0.18em] text-[#D4AF37] sm:text-sm"
-            >
-              Professional Video Editing | Instagram Reels | Cinematic Stories | Event Highlights
-            </motion.p>
+            {heroSubtitle && (
+              <motion.p
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, delay: 0.25 }}
+                className="font-mono-code mt-6 text-xs font-medium uppercase tracking-[0.18em] text-[#D4AF37] sm:text-sm"
+              >
+                {heroSubtitle}
+              </motion.p>
+            )}
 
             {/* Introduction */}
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.35 }}
-              className="mt-5 max-w-2xl text-base leading-relaxed text-zinc-300 sm:text-lg"
-            >
-              Every moment has a story. We transform your special moments into unforgettable cinematic
-              experiences.
-            </motion.p>
+            {heroIntro && (
+              <motion.p
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, delay: 0.35 }}
+                className="mt-5 max-w-2xl text-base leading-relaxed text-zinc-300 sm:text-lg"
+              >
+                {heroIntro}
+              </motion.p>
+            )}
 
             {/* CTA Buttons */}
             <motion.div
@@ -106,7 +124,7 @@ export default function HeroSection({ settings, onPlayShowreel }) {
                 onClick={() => scrollTo('#collections')}
                 className="group relative inline-flex items-center gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-r from-[#D4AF37] via-[#F4E19C] to-[#D4AF37] px-7 py-4 text-sm font-extrabold uppercase tracking-wider text-black shadow-[0_0_40px_rgba(212,175,55,0.45)] transition hover:shadow-[0_0_55px_rgba(212,175,55,0.75)]"
               >
-                <span>View My Work</span>
+                <span>{primaryCta}</span>
                 <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </MagneticButton>
 
@@ -114,18 +132,20 @@ export default function HeroSection({ settings, onPlayShowreel }) {
                 onClick={() => scrollTo('#contact')}
                 className="inline-flex items-center gap-2.5 rounded-2xl border border-[#C77DFF]/45 bg-[#9D4EDD]/15 px-7 py-4 text-sm font-bold uppercase tracking-wider text-white backdrop-blur-xl shadow-[0_0_30px_rgba(157,78,221,0.25)] transition hover:border-[#C77DFF] hover:bg-[#9D4EDD]/30"
               >
-                <span>Hire Me</span>
+                <span>{secondaryCta}</span>
               </MagneticButton>
 
-              <a
-                href={instagramUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/5 px-5 py-4 text-sm font-semibold text-zinc-200 backdrop-blur-xl transition hover:border-white/30 hover:bg-white/10 hover:text-white"
-              >
-                <Instagram className="h-4 w-4 text-[#C77DFF]" />
-                <span>{instagramHandle}</span>
-              </a>
+              {instagramUrl && instagramHandle && (
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/5 px-5 py-4 text-sm font-semibold text-zinc-200 backdrop-blur-xl transition hover:border-white/30 hover:bg-white/10 hover:text-white"
+                >
+                  <Instagram className="h-4 w-4 text-[#C77DFF]" />
+                  <span>{instagramHandle}</span>
+                </a>
+              )}
             </motion.div>
           </div>
 
@@ -150,11 +170,13 @@ export default function HeroSection({ settings, onPlayShowreel }) {
               </div>
               <div className="text-center">
                 <span className="font-mono-code block text-[11px] font-semibold uppercase tracking-[0.25em] text-[#F4E19C]">
-                  Watch Showreel
+                  {showreelLabel}
                 </span>
-                <span className="font-mono-code block text-[10px] text-zinc-400">
-                  9:16 REELS • 60FPS
-                </span>
+                {showreelSublabel && (
+                  <span className="font-mono-code block text-[10px] text-zinc-400">
+                    {showreelSublabel}
+                  </span>
+                )}
               </div>
             </button>
           </motion.div>

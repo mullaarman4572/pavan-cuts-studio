@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Film } from 'lucide-react';
 
-export default function CinematicLoader({ brand = 'PAVAN CUTS' }) {
+export default function CinematicLoader({ brand = '' }) {
   const [show, setShow] = useState(() => {
     try {
       return !sessionStorage.getItem('pavan_intro_seen');

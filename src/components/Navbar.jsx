@@ -4,21 +4,13 @@ import { Film, Instagram, Menu, X, ShieldCheck, ArrowUpRight } from 'lucide-reac
 import { AnimatePresence, motion } from 'framer-motion';
 import MagneticButton from './MagneticButton';
 
-const NAV_ITEMS = [
-  { label: 'Collections', href: '#collections' },
-  { label: 'Showreel', href: '#showreel' },
-  { label: 'Before & After', href: '#before-after' },
-  { label: 'Services', href: '#services' },
-  { label: 'About', href: '#about' },
-  { label: 'Reviews', href: '#reviews' },
-  { label: 'Contact', href: '#contact' },
-];
-
 export default function Navbar({ settings }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const navItems = Array.isArray(settings?.nav_links) ? settings.nav_links : [];
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -38,8 +30,8 @@ export default function Navbar({ settings }) {
     }
   };
 
-  const brandMark = settings?.brand_mark || 'PAVAN CUTS';
-  const instagramUrl = settings?.instagram_url || 'https://instagram.com';
+  const brandMark = settings?.brand_mark || '';
+  const instagramUrl = settings?.instagram_url || '';
 
   return (
     <>
@@ -77,7 +69,7 @@ export default function Navbar({ settings }) {
 
             {/* Desktop Nav */}
             <nav className="hidden items-center gap-6 lg:flex">
-              {NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <button
                   key={item.href}
                   type="button"
@@ -140,7 +132,7 @@ export default function Navbar({ settings }) {
             className="fixed inset-x-4 top-20 z-50 rounded-2xl border border-white/10 bg-[#0D0D14]/95 p-6 backdrop-blur-2xl shadow-2xl lg:hidden"
           >
             <div className="flex flex-col gap-3">
-              {NAV_ITEMS.map((item) => (
+              {navItems.map((item) => (
                 <button
                   key={item.href}
                   type="button"

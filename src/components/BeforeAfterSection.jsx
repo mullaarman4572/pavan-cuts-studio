@@ -10,10 +10,10 @@ export default function BeforeAfterSection({ settings }) {
   const rawVideoRef = useRef(null);
   const gradedVideoRef = useRef(null);
 
-  const rawVideo = settings?.before_after_raw_video || '/uploads/seed/before-valley-raw.mp4';
-  const gradedVideo = settings?.before_after_graded_video || '/uploads/seed/after-valley-graded.mp4';
-  const rawImage = settings?.before_after_raw_image || '/uploads/seed/before-valley-raw.png';
-  const gradedImage = settings?.before_after_graded_image || '/uploads/seed/after-valley-graded.png';
+  const rawVideo = settings?.before_after_raw_video || '';
+  const gradedVideo = settings?.before_after_graded_video || '';
+  const rawImage = settings?.before_after_raw_image || '';
+  const gradedImage = settings?.before_after_graded_image || '';
 
   const updateSplitFromClientX = (clientX) => {
     const rect = containerRef.current?.getBoundingClientRect();

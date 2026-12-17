@@ -51,6 +51,12 @@ export default function HomePage() {
     loadPortfolio();
   }, [loadPortfolio]);
 
+  useEffect(() => {
+    if (data?.settings?.site_title) {
+      document.title = data.settings.site_title;
+    }
+  }, [data?.settings?.site_title]);
+
   const handleSelectAlbum = (album) => {
     const vids = (data?.videos || []).filter((v) => v.album_id === album.id);
     setActiveAlbum(album);
@@ -110,33 +116,18 @@ export default function HomePage() {
         />
 
         {/* Cinema Ticker Strip */}
-        <div className="overflow-hidden border-y border-white/10 bg-[#0B0B10]/90 py-3.5">
-          <div className="animate-marquee flex w-max items-center gap-10 whitespace-nowrap font-mono-code text-[11px] font-semibold uppercase tracking-[0.28em] text-zinc-400">
-            {[
-              'CAR DELIVERY REELS',
-              'WEDDING CINEMA',
-              'KIDS BIRTHDAY',
-              'NAME CEREMONY',
-              'CAPCUT PRO VELOCITY',
-              'ANNIVERSARY FILMS',
-              'COLOR GRADING & LUTs',
-              'TRENDING AUDIO REELS',
-              'CAR DELIVERY REELS',
-              'WEDDING CINEMA',
-              'KIDS BIRTHDAY',
-              'NAME CEREMONY',
-              'CAPCUT PRO VELOCITY',
-              'ANNIVERSARY FILMS',
-              'COLOR GRADING & LUTs',
-              'TRENDING AUDIO REELS',
-            ].map((item, idx) => (
-              <span key={idx} className="flex items-center gap-10">
-                <span className={idx % 2 === 0 ? 'text-[#F4E19C]' : 'text-zinc-300'}>{item}</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-[#9D4EDD]" />
-              </span>
-            ))}
+        {Array.isArray(data.settings?.ticker_items) && data.settings.ticker_items.length > 0 && (
+          <div className="overflow-hidden border-y border-white/10 bg-[#0B0B10]/90 py-3.5">
+            <div className="animate-marquee flex w-max items-center gap-10 whitespace-nowrap font-mono-code text-[11px] font-semibold uppercase tracking-[0.28em] text-zinc-400">
+              {[...data.settings.ticker_items, ...data.settings.ticker_items].map((item, idx) => (
+                <span key={idx} className="flex items-center gap-10">
+                  <span className={idx % 2 === 0 ? 'text-[#F4E19C]' : 'text-zinc-300'}>{item}</span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#9D4EDD]" />
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <AlbumsSection albums={data.albums} onSelectAlbum={handleSelectAlbum} />
 

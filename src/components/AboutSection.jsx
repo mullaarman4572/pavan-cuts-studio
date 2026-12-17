@@ -2,33 +2,31 @@ import { motion } from 'framer-motion';
 import { Award, CheckCircle2, Film, Layers, Sparkles, TrendingUp } from 'lucide-react';
 
 export default function AboutSection({ settings }) {
-  const name = settings?.editor_name || 'Pavan Kumar';
-  const tagline = settings?.editor_tagline || 'CapCut Pro & Cinematic Instagram Reels Editor';
+  const name = settings?.editor_name || '';
+  const tagline = settings?.editor_tagline || '';
   const bio = settings?.editor_bio || '';
-  const avatar = settings?.editor_avatar || '/uploads/seed/editor-portrait.png';
-  const tools = Array.isArray(settings?.tools_used)
-    ? settings.tools_used
-    : ['CapCut Pro', 'Custom Cinema LUTs', 'Speed Ramping & Velocity', 'Beat-Sync Sound Design'];
+  const avatar = settings?.editor_avatar || '';
+  const tools = Array.isArray(settings?.tools_used) ? settings.tools_used : [];
 
   const stats = [
     {
       icon: Film,
-      value: settings?.completed_projects || '420+',
+      value: settings?.completed_projects || '',
       label: 'Projects Completed',
     },
     {
       icon: Award,
-      value: settings?.satisfaction_rate || '99.4%',
+      value: settings?.satisfaction_rate || '',
       label: 'Client Satisfaction',
     },
     {
       icon: TrendingUp,
-      value: settings?.reels_views || '14M+',
+      value: settings?.reels_views || '',
       label: 'Organic Reel Views',
     },
     {
       icon: Layers,
-      value: settings?.experience_years || '4+',
+      value: settings?.experience_years || '',
       label: 'Years Experience',
     },
   ];

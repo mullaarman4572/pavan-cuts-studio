@@ -3,8 +3,8 @@ import { Instagram, Play, ArrowUpRight, Eye } from 'lucide-react';
 import LazyVideo from './LazyVideo';
 
 export default function InstagramSection({ settings, highlights = [], onPlayVideo }) {
-  const username = settings?.instagram_username || '@Videowala_Pavanya';
-  const url = settings?.instagram_url || 'https://instagram.com/Videowala_Pavanya';
+  const username = settings?.instagram_username || '';
+  const url = settings?.instagram_url || '';
 
   return (
     <section id="instagram" className="relative py-24 sm:py-32">

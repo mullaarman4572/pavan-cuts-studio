@@ -56,6 +56,11 @@ export const api = {
     if (data.token) setStoredToken(data.token);
     return data;
   },
+  forgotPassword: (payload) =>
+    request('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   logout: async () => {
     setStoredToken('');
     return request('/api/auth/logout', { method: 'POST' });
@@ -101,11 +106,26 @@ export const api = {
 
   updateSettings: (payload) =>
     request('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) }),
+  getSystemConfig: () => request('/api/admin/system-config'),
+  updateSystemConfig: (payload) =>
+    request('/api/admin/system-config', { method: 'PUT', body: JSON.stringify(payload) }),
+  getMediaAssets: (folder = 'all') =>
+    request(`/api/admin/media?folder=${encodeURIComponent(folder)}`),
+  deleteMediaAsset: (id) => request(`/api/admin/media/${id}`, { method: 'DELETE' }),
 
   getInquiries: () => request('/api/admin/inquiries'),
   updateInquiryStatus: (id, status) =>
     request(`/api/admin/inquiries/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   deleteInquiry: (id) => request(`/api/admin/inquiries/${id}`, { method: 'DELETE' }),
+
+  updateCredentials: async (payload) => {
+    const data = await request('/api/admin/credentials', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (data.token) setStoredToken(data.token);
+    return data;
+  },
 
   changePassword: (currentPassword, newPassword) =>
     request('/api/admin/change-password', {

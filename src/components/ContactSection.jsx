@@ -31,17 +31,21 @@ export default function ContactSection({ settings, services = [], preselectedSer
     }
   }, [preselectedService]);
 
-  const whatsappNum = (settings?.whatsapp_number || '919876543210').replace(/\D/g, '');
-  const phoneDisplay = settings?.phone_display || '+91 98765 43210';
-  const email = settings?.email || 'hello@videowalapavanya.com';
-  const instagramUrl = settings?.instagram_url || 'https://instagram.com/Videowala_Pavanya';
-  const instagramHandle = settings?.instagram_username || '@Videowala_Pavanya';
-  const location = settings?.location || 'Editing Worldwide';
+  const whatsappNum = (settings?.whatsapp_number || '').replace(/\D/g, '');
+  const phoneDisplay = settings?.phone_display || '';
+  const email = settings?.email || '';
+  const instagramUrl = settings?.instagram_url || '';
+  const instagramHandle = settings?.instagram_username || '';
+  const location = settings?.location || '';
 
   const buildWhatsAppLink = () => {
-    const text = `Hi ${settings?.editor_name || 'Pavan'}, I would like to book a video edit!%0A` +
+    const introTemplate =
+      settings?.whatsapp_booking_intro || 'Hi {editor_name}, I would like to book a video edit!';
+    const intro = introTemplate.replace('{editor_name}', settings?.editor_name || 'Studio');
+    const text =
+      `${intro}%0A` +
       `• Name: ${form.customer_name || 'Client'}%0A` +
-      `• Service: ${form.service || 'Instagram Reels Editing'}%0A` +
+      `• Service: ${form.service || services[0]?.title || 'Video Editing'}%0A` +
       `• Event Date: ${form.event_date || 'Flexible'}%0A` +
       `• Details: ${form.message || 'Please share pricing and turnaround details.'}`;
     return `https://wa.me/${whatsappNum}?text=${text}`;

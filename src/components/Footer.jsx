@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom';
 import { Film, Instagram, MessageCircle, ShieldCheck } from 'lucide-react';
 
 export default function Footer({ settings }) {
-  const brand = settings?.brand_mark || 'PAVAN CUTS';
-  const instagramUrl = settings?.instagram_url || 'https://instagram.com';
-  const whatsappNum = (settings?.whatsapp_number || '919876543210').replace(/\D/g, '');
+  const brand = settings?.brand_mark || '';
+  const footerTagline = settings?.footer_tagline || '';
+  const instagramUrl = settings?.instagram_url || '';
+  const whatsappNum = (settings?.whatsapp_number || '').replace(/\D/g, '');
 
   return (
     <footer className="border-t border-white/10 bg-[#050507] py-12">
@@ -18,7 +19,7 @@ export default function Footer({ settings }) {
               {brand}
             </p>
             <p className="font-mono-code text-[10px] text-zinc-500">
-              © {new Date().getFullYear()} • CapCut Pro &amp; Cinematic Reels Studio
+              © {new Date().getFullYear()} {footerTagline ? `• ${footerTagline}` : ''}
             </p>
           </div>
         </div>
