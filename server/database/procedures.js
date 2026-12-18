@@ -361,9 +361,19 @@ export function spDeleteTestimonial(id) {
 
 export function spCreateInquiry(payload) {
   const { customer_name, email, phone, service, event_date, message } = payload || {};
-  if (!customer_name?.trim() || !service?.trim() || !message?.trim()) {
+  const cleanName = String(customer_name || '').trim();
+  const cleanEmail = String(email || '').trim();
+  const cleanPhone = String(phone || '').trim();
+  const cleanService = String(service || '').trim();
+  const cleanMessage = String(message || '').trim();
+
+  if (!cleanName || !cleanService || !cleanMessage) {
     return { error: 'Name, service, and message are required.', status: 400 };
   }
+  if (!cleanPhone && !cleanEmail) {
+    return { error: 'Please provide either a Phone / WhatsApp number or an Email.', status: 400 };
+  }
+
   const now = new Date().toISOString();
   const info = db
     .prepare(
@@ -371,21 +381,73 @@ export function spCreateInquiry(payload) {
        VALUES (?, ?, ?, ?, ?, ?, 'new', ?)`
     )
     .run(
-      customer_name.trim(),
-      (email || '').trim(),
-      (phone || '').trim(),
-      service.trim(),
-      (event_date || '').trim(),
-      message.trim(),
+      cleanName,
+      cleanEmail,
+      cleanPhone,
+      cleanService,
+      String(event_date || '').trim(),
+      cleanMessage,
       now
     );
 
+  const id = Number(info.lastInsertRowid);
+  const bookingRef = `PCS-${id}`;
   return {
     data: {
-      id: Number(info.lastInsertRowid),
-      message: 'Inquiry received! We will get back to you shortly.',
+      id,
+      booking_ref: bookingRef,
+      message: `Inquiry received! Your Booking ID is ${bookingRef}. Save it to track your booking status.`,
     },
     status: 201,
+  };
+}
+
+export function spTrackInquiry({ booking_ref, contact }) {
+  const rawRef = String(booking_ref || '').trim().toUpperCase();
+  const rawContact = String(contact || '').trim();
+  if (!rawRef || !rawContact) {
+    return { error: 'Booking ID and Phone/Email are required.', status: 400 };
+  }
+
+  const match = rawRef.match(/^(?:PCS-)?(\d+)$/);
+  if (!match) {
+    return { error: 'Invalid Booking ID format (example: PCS-12).', status: 400 };
+  }
+  const id = Number(match[1]);
+  const row = db.prepare('SELECT * FROM inquiries WHERE id = ?').get(id);
+  if (!row) {
+    return { error: 'No inquiry found for that Booking ID and contact.', status: 404 };
+  }
+
+  const inputEmail = rawContact.toLowerCase();
+  const rowEmail = String(row.email || '').trim().toLowerCase();
+  const inputDigits = rawContact.replace(/\D/g, '');
+  const rowDigits = String(row.phone || '').replace(/\D/g, '');
+
+  const emailMatches = Boolean(rowEmail && inputEmail === rowEmail);
+  const phoneMatches = Boolean(
+    inputDigits.length >= 6 &&
+      rowDigits.length >= 6 &&
+      (rowDigits === inputDigits ||
+        rowDigits.endsWith(inputDigits.slice(-10)) ||
+        inputDigits.endsWith(rowDigits.slice(-10)))
+  );
+
+  if (!emailMatches && !phoneMatches) {
+    return { error: 'No inquiry found for that Booking ID and contact.', status: 404 };
+  }
+
+  return {
+    data: {
+      id: row.id,
+      booking_ref: `PCS-${row.id}`,
+      customer_name: row.customer_name,
+      service: row.service,
+      event_date: row.event_date,
+      status: row.status,
+      created_at: row.created_at,
+    },
+    status: 200,
   };
 }
 

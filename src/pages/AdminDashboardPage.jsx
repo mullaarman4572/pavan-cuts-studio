@@ -19,6 +19,8 @@ import {
   X,
   Database,
   Copy,
+  MessageCircle,
+  Mail,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import AdminMediaField from '../components/AdminMediaField';
@@ -629,61 +631,116 @@ export default function AdminDashboardPage() {
                 </p>
               ) : (
                 <div className="mt-5 space-y-3">
-                  {inquiries.map((inq) => (
-                    <div
-                      key={inq.id}
-                      className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:flex-row sm:items-center"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-display text-sm font-bold text-white">
-                            {inq.customer_name}
-                          </span>
-                          <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#F4E19C]">
-                            {inq.service}
-                          </span>
-                          {inq.event_date && (
-                            <span className="font-mono-code text-[11px] text-zinc-400">
-                              Event: {inq.event_date}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-zinc-300">{inq.message}</p>
-                        <p className="font-mono-code text-[11px] text-zinc-500">
-                          {inq.phone || 'No phone'} • {inq.email || 'No email'}
-                        </p>
-                      </div>
+                  {inquiries.map((inq) => {
+                    const bookingRef = `PCS-${inq.id}`;
+                    const studioName = settings.brand_mark || 'Pavan Cuts Studio';
+                    const eventLine = inq.event_date ? ` (${inq.event_date})` : '';
+                    const notifyText =
+                      inq.status === 'booked'
+                        ? `Hi ${inq.customer_name}, your booking (${bookingRef}) for ${inq.service}${eventLine} with ${studioName} is CONFIRMED! Reply here to share your raw clips.`
+                        : inq.status === 'contacted'
+                        ? `Hi ${inq.customer_name}, thanks for your inquiry (${bookingRef}) for ${inq.service}${eventLine} with ${studioName}. Let's finalize your booking!`
+                        : `Hi ${inq.customer_name}, we received your inquiry (${bookingRef}) for ${inq.service} at ${studioName}.`;
 
-                      <div className="flex items-center gap-2">
-                        <select
-                          value={inq.status}
-                          onChange={async (e) => {
-                            await api.updateInquiryStatus(inq.id, e.target.value);
-                            showToast('Lead status updated');
-                            loadAllAdminData();
-                          }}
-                          className="rounded-xl border border-white/10 bg-[#0D0D14] px-3 py-1.5 text-xs text-white"
-                        >
-                          <option value="new">New</option>
-                          <option value="contacted">Contacted</option>
-                          <option value="booked">Booked</option>
-                          <option value="archived">Archived</option>
-                        </select>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await api.deleteInquiry(inq.id);
-                            showToast('Inquiry deleted');
-                            loadAllAdminData();
-                          }}
-                          className="rounded-xl border border-red-500/25 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20"
-                          aria-label="Delete Inquiry"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                    const rawDigits = String(inq.phone || '').replace(/\D/g, '');
+                    const waDigits =
+                      rawDigits.length === 10 ? `91${rawDigits}` : rawDigits;
+                    const waHref =
+                      waDigits.length >= 10
+                        ? `https://wa.me/${waDigits}?text=${encodeURIComponent(notifyText)}`
+                        : '';
+                    const mailHref = inq.email
+                      ? `mailto:${inq.email}?subject=${encodeURIComponent(
+                          `${studioName} — Booking Update (${bookingRef})`
+                        )}&body=${encodeURIComponent(notifyText)}`
+                      : '';
+
+                    return (
+                      <div
+                        key={inq.id}
+                        className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:flex-row sm:items-center"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-md border border-white/15 bg-black/50 px-2 py-0.5 font-mono-code text-[11px] font-bold text-[#F4E19C]">
+                              {bookingRef}
+                            </span>
+                            <span className="font-display text-sm font-bold text-white">
+                              {inq.customer_name}
+                            </span>
+                            <span className="rounded-full bg-[#D4AF37]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#F4E19C]">
+                              {inq.service}
+                            </span>
+                            {inq.event_date && (
+                              <span className="font-mono-code text-[11px] text-zinc-400">
+                                Event: {inq.event_date}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-zinc-300">{inq.message}</p>
+                          <p className="font-mono-code text-[11px] text-zinc-500">
+                            {inq.phone || 'No phone'} • {inq.email || 'No email'}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {waHref && (
+                            <a
+                              href={waHref}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Notify customer on WhatsApp"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#25D366]/40 bg-[#25D366]/15 px-3 py-1.5 text-xs font-semibold text-[#8AF4B0] transition hover:bg-[#25D366]/25"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              {inq.status === 'booked' ? 'WhatsApp Confirm' : 'WhatsApp'}
+                            </a>
+                          )}
+                          {mailHref && (
+                            <a
+                              href={mailHref}
+                              title="Notify customer by Email"
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C77DFF]/35 bg-[#9D4EDD]/15 px-3 py-1.5 text-xs font-semibold text-[#E8CFFF] transition hover:bg-[#9D4EDD]/25"
+                            >
+                              <Mail className="h-3.5 w-3.5" />
+                              Email
+                            </a>
+                          )}
+                          <select
+                            value={inq.status}
+                            onChange={async (e) => {
+                              const nextStatus = e.target.value;
+                              await api.updateInquiryStatus(inq.id, nextStatus);
+                              showToast(
+                                nextStatus === 'booked'
+                                  ? `Marked ${bookingRef} Booked — click WhatsApp or Email to notify client!`
+                                  : 'Lead status updated'
+                              );
+                              loadAllAdminData();
+                            }}
+                            className="rounded-xl border border-white/10 bg-[#0D0D14] px-3 py-1.5 text-xs text-white"
+                          >
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="booked">Booked</option>
+                            <option value="archived">Archived</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await api.deleteInquiry(inq.id);
+                              showToast('Inquiry deleted');
+                              loadAllAdminData();
+                            }}
+                            className="rounded-xl border border-red-500/25 bg-red-500/10 p-2 text-red-300 hover:bg-red-500/20"
+                            aria-label="Delete Inquiry"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

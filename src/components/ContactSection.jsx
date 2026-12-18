@@ -8,11 +8,37 @@ import {
   CheckCircle2,
   MapPin,
   Sparkles,
+  Search,
+  Clock,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import MagneticButton from './MagneticButton';
 
+const STATUS_BADGES = {
+  new: {
+    label: 'New Inquiry Received',
+    step: 1,
+    cls: 'border-amber-400/35 bg-amber-400/10 text-amber-200',
+  },
+  contacted: {
+    label: 'Team Contacted You',
+    step: 2,
+    cls: 'border-[#C77DFF]/40 bg-[#9D4EDD]/15 text-[#E8CFFF]',
+  },
+  booked: {
+    label: 'Booking Confirmed!',
+    step: 3,
+    cls: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300',
+  },
+  archived: {
+    label: 'Archived',
+    step: 0,
+    cls: 'border-white/15 bg-white/5 text-zinc-400',
+  },
+};
+
 export default function ContactSection({ settings, services = [], preselectedService = '' }) {
+  const [cardMode, setCardMode] = useState('inquiry'); // 'inquiry' | 'track'
   const [form, setForm] = useState({
     customer_name: '',
     email: '',
@@ -23,7 +49,14 @@ export default function ContactSection({ settings, services = [], preselectedSer
   });
   const [submitting, setSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
+  const [lastBookingRef, setLastBookingRef] = useState('');
+  const [lastContact, setLastContact] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  const [trackForm, setTrackForm] = useState({ booking_ref: '', contact: '' });
+  const [tracking, setTracking] = useState(false);
+  const [trackError, setTrackError] = useState('');
+  const [trackedResult, setTrackedResult] = useState(null);
 
   useEffect(() => {
     if (preselectedService) {
@@ -55,14 +88,22 @@ export default function ContactSection({ settings, services = [], preselectedSer
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
+    setLastBookingRef('');
     if (!form.customer_name.trim() || !form.message.trim()) {
       setErrorMsg('Please enter your name and project details.');
       return;
     }
+    if (!form.phone.trim() && !form.email.trim()) {
+      setErrorMsg('Please enter a Phone / WhatsApp number or Email so we can confirm your booking.');
+      return;
+    }
     setSubmitting(true);
     try {
+      const submittedContact = form.phone.trim() || form.email.trim();
       const res = await api.submitInquiry(form);
       setSuccessMsg(res.message || 'Booking inquiry sent successfully!');
+      setLastBookingRef(res.booking_ref || '');
+      setLastContact(submittedContact);
       setForm((prev) => ({
         ...prev,
         customer_name: '',
@@ -75,6 +116,21 @@ export default function ContactSection({ settings, services = [], preselectedSer
       setErrorMsg(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleTrackBooking = async (e) => {
+    e.preventDefault();
+    setTrackError('');
+    setTrackedResult(null);
+    setTracking(true);
+    try {
+      const res = await api.trackInquiry(trackForm);
+      setTrackedResult(res);
+    } catch (err) {
+      setTrackError(err.message || 'Could not find booking');
+    } finally {
+      setTracking(false);
     }
   };
 
@@ -171,139 +227,293 @@ export default function ContactSection({ settings, services = [], preselectedSer
             </div>
           </div>
 
-          {/* Right: Inquiry Form */}
+          {/* Right: Inquiry Form & Live Booking Tracker */}
           <div className="lg:col-span-7">
-            <form
-              onSubmit={handleSubmit}
-              className="glass-panel-gold rounded-3xl p-6 sm:p-8 lg:p-10"
-            >
-              <h3 className="font-display text-2xl font-bold text-white">
-                Send Project Inquiry
-              </h3>
-              <p className="mt-1 text-xs text-zinc-400">
-                Tell us about your event or reel style—we reply within a few hours.
-              </p>
-
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="glass-panel-gold rounded-3xl p-6 sm:p-8 lg:p-10">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
-                  <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                    Customer Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.customer_name}
-                    onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
-                    placeholder="Your full name"
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
-                  />
+                  <h3 className="font-display text-2xl font-bold text-white">
+                    {cardMode === 'inquiry' ? 'Send Project Inquiry' : 'Track Booking Status'}
+                  </h3>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    {cardMode === 'inquiry'
+                      ? 'Tell us about your event or reel style—you will receive a Booking ID immediately.'
+                      : 'Enter your Booking ID (e.g. PCS-12) and Phone or Email to check live confirmation.'}
+                  </p>
                 </div>
 
-                <div>
-                  <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                    Phone / WhatsApp
-                  </label>
-                  <input
-                    type="tel"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="+91 98xxx xxxxx"
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="you@example.com"
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                    Event Date
-                  </label>
-                  <input
-                    type="date"
-                    value={form.event_date}
-                    onChange={(e) => setForm({ ...form, event_date: e.target.value })}
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
-                  />
+                <div className="inline-flex rounded-xl border border-white/10 bg-black/50 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setCardMode('inquiry')}
+                    className={`rounded-lg px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
+                      cardMode === 'inquiry'
+                        ? 'bg-[#D4AF37] text-black'
+                        : 'text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    New Inquiry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCardMode('track')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
+                      cardMode === 'track'
+                        ? 'bg-[#D4AF37] text-black'
+                        : 'text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    <Search className="h-3 w-3" />
+                    Track Booking
+                  </button>
                 </div>
               </div>
 
-              <div className="mt-4">
-                <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                  Select Service *
-                </label>
-                <select
-                  value={form.service}
-                  onChange={(e) => setForm({ ...form, service: e.target.value })}
-                  className="w-full rounded-xl border border-white/10 bg-[#0C0C12] px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
-                >
-                  {services.map((s) => (
-                    <option key={s.id} value={s.title}>
-                      {s.title}
-                    </option>
-                  ))}
-                  <option value="Custom Cinematic Package">Custom Cinematic Package</option>
-                </select>
-              </div>
+              {cardMode === 'inquiry' ? (
+                <form onSubmit={handleSubmit}>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                        Customer Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={form.customer_name}
+                        onChange={(e) => setForm({ ...form, customer_name: e.target.value })}
+                        placeholder="Your full name"
+                        className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                      />
+                    </div>
 
-              <div className="mt-4">
-                <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
-                  Message &amp; Footage Details *
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={form.message}
-                  onChange={(e) => setForm({ ...form, message: e.target.value })}
-                  placeholder="Share your vision, song preference, number of clips, or deadline..."
-                  className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
-                />
-              </div>
+                    <div>
+                      <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                        Phone / WhatsApp
+                      </label>
+                      <input
+                        type="tel"
+                        value={form.phone}
+                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        placeholder="+91 98xxx xxxxx"
+                        className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                      />
+                    </div>
 
-              {errorMsg && (
-                <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
-                  {errorMsg}
-                </p>
+                    <div>
+                      <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        placeholder="you@example.com"
+                        className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                        Event Date
+                      </label>
+                      <input
+                        type="date"
+                        value={form.event_date}
+                        onChange={(e) => setForm({ ...form, event_date: e.target.value })}
+                        className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                      Select Service *
+                    </label>
+                    <select
+                      value={form.service}
+                      onChange={(e) => setForm({ ...form, service: e.target.value })}
+                      className="w-full rounded-xl border border-white/10 bg-[#0C0C12] px-4 py-3 text-sm text-white focus:border-[#D4AF37] focus:outline-none"
+                    >
+                      {services.map((s) => (
+                        <option key={s.id} value={s.title}>
+                          {s.title}
+                        </option>
+                      ))}
+                      <option value="Custom Cinematic Package">Custom Cinematic Package</option>
+                    </select>
+                  </div>
+
+                  <div className="mt-4">
+                    <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                      Message &amp; Footage Details *
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      value={form.message}
+                      onChange={(e) => setForm({ ...form, message: e.target.value })}
+                      placeholder="Share your vision, song preference, number of clips, or deadline..."
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                    />
+                  </div>
+
+                  {errorMsg && (
+                    <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+                      {errorMsg}
+                    </p>
+                  )}
+
+                  {successMsg && (
+                    <div className="mt-4 space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-300">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span>{successMsg}</span>
+                      </div>
+                      {lastBookingRef && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTrackForm({ booking_ref: lastBookingRef, contact: lastContact });
+                            setTrackedResult(null);
+                            setTrackError('');
+                            setCardMode('track');
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/30"
+                        >
+                          <Search className="h-3 w-3" />
+                          Track {lastBookingRef} Status →
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    <MagneticButton
+                      type="submit"
+                      disabled={submitting}
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#D4AF37] via-[#F4E19C] to-[#D4AF37] px-6 py-4 text-xs font-extrabold uppercase tracking-widest text-black shadow-[0_0_30px_rgba(212,175,55,0.4)] transition hover:brightness-105 disabled:opacity-60"
+                    >
+                      <Send className="h-4 w-4" />
+                      {submitting ? 'Sending Inquiry...' : 'Submit Booking Inquiry'}
+                    </MagneticButton>
+
+                    <a
+                      href={buildWhatsAppLink()}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#25D366]/45 bg-[#25D366]/10 px-5 py-4 text-xs font-bold uppercase tracking-wider text-[#8AF4B0] transition hover:bg-[#25D366]/20"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      Send via WhatsApp
+                    </a>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleTrackBooking} className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                        Booking ID *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={trackForm.booking_ref}
+                        onChange={(e) =>
+                          setTrackForm({ ...trackForm, booking_ref: e.target.value })
+                        }
+                        placeholder="e.g. PCS-12"
+                        className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm uppercase text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-mono-code mb-1.5 block text-[11px] uppercase tracking-wider text-zinc-300">
+                        Phone or Email Used *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={trackForm.contact}
+                        onChange={(e) => setTrackForm({ ...trackForm, contact: e.target.value })}
+                        placeholder="Phone number or email"
+                        className="w-full rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:border-[#D4AF37] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {trackError && (
+                    <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+                      {trackError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={tracking}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#D4AF37] via-[#F4E19C] to-[#D4AF37] px-6 py-4 text-xs font-extrabold uppercase tracking-widest text-black shadow-[0_0_30px_rgba(212,175,55,0.4)] transition hover:brightness-105 disabled:opacity-60"
+                  >
+                    <Search className="h-4 w-4" />
+                    {tracking ? 'Checking Status...' : 'Check Live Booking Status'}
+                  </button>
+
+                  {trackedResult && (
+                    <div className="mt-4 space-y-4 rounded-2xl border border-white/10 bg-black/45 p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono-code text-xs font-bold text-[#F4E19C]">
+                            {trackedResult.booking_ref}
+                          </span>
+                          <h4 className="font-display text-lg font-bold text-white">
+                            {trackedResult.customer_name}
+                          </h4>
+                          <p className="text-xs text-zinc-400">
+                            {trackedResult.service}
+                            {trackedResult.event_date ? ` • Event: ${trackedResult.event_date}` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
+                            (STATUS_BADGES[trackedResult.status] || STATUS_BADGES.new).cls
+                          }`}
+                        >
+                          {trackedResult.status === 'booked' ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <Clock className="h-3.5 w-3.5" />
+                          )}
+                          {(STATUS_BADGES[trackedResult.status] || STATUS_BADGES.new).label}
+                        </span>
+                      </div>
+
+                      {trackedResult.status !== 'archived' && (
+                        <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                          {[
+                            { key: 'new', title: '1. Received', step: 1 },
+                            { key: 'contacted', title: '2. Contacted', step: 2 },
+                            { key: 'booked', title: '3. Booked', step: 3 },
+                          ].map((s) => {
+                            const currentStep = (STATUS_BADGES[trackedResult.status] || STATUS_BADGES.new).step;
+                            const active = currentStep >= s.step;
+                            return (
+                              <div
+                                key={s.key}
+                                className={`rounded-xl border px-2 py-2 font-mono-code text-[10px] uppercase tracking-wider ${
+                                  active
+                                    ? 'border-[#D4AF37]/50 bg-[#D4AF37]/15 text-[#F4E19C]'
+                                    : 'border-white/10 bg-white/[0.02] text-zinc-500'
+                                }`}
+                              >
+                                {s.title}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </form>
               )}
-
-              {successMsg && (
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-300">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{successMsg}</span>
-                </div>
-              )}
-
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <MagneticButton
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#D4AF37] via-[#F4E19C] to-[#D4AF37] px-6 py-4 text-xs font-extrabold uppercase tracking-widest text-black shadow-[0_0_30px_rgba(212,175,55,0.4)] transition hover:brightness-105 disabled:opacity-60"
-                >
-                  <Send className="h-4 w-4" />
-                  {submitting ? 'Sending Inquiry...' : 'Submit Booking Inquiry'}
-                </MagneticButton>
-
-                <a
-                  href={buildWhatsAppLink()}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#25D366]/45 bg-[#25D366]/10 px-5 py-4 text-xs font-bold uppercase tracking-wider text-[#8AF4B0] transition hover:bg-[#25D366]/20"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  Send via WhatsApp
-                </a>
-              </div>
-            </form>
+            </div>
           </div>
         </div>
       </div>

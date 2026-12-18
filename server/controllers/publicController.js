@@ -3,7 +3,9 @@ import {
   spGetAlbumBySlugOrId,
   spGetPortfolioBundle,
   spListAlbums,
+  spTrackInquiry,
 } from '../database/procedures.js';
+import { isRateLimited, recordFailedAttempt } from '../middleware/rateLimit.js';
 
 export function getHealth(_req, res) {
   res.json({ ok: true, timestamp: new Date().toISOString() });
@@ -28,6 +30,18 @@ export function getAlbumDetail(req, res) {
 export function createInquiry(req, res) {
   const result = spCreateInquiry(req.body);
   if (result.error) {
+    return res.status(result.status).json({ error: result.error });
+  }
+  res.status(result.status).json(result.data);
+}
+
+export function trackInquiry(req, res) {
+  if (isRateLimited(req, 'track-inquiry')) {
+    return res.status(429).json({ error: 'Too many lookup attempts. Please try again later.' });
+  }
+  const result = spTrackInquiry(req.body || {});
+  if (result.error) {
+    if (result.status === 404) recordFailedAttempt(req, 'track-inquiry');
     return res.status(result.status).json({ error: result.error });
   }
   res.status(result.status).json(result.data);

@@ -46,6 +46,8 @@ export const api = {
   getAlbumBySlug: (slug) => request(`/api/albums/${encodeURIComponent(slug)}`),
   submitInquiry: (payload) =>
     request('/api/inquiries', { method: 'POST', body: JSON.stringify(payload) }),
+  trackInquiry: (payload) =>
+    request('/api/inquiries/track', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Auth
   login: async (username, password) => {
