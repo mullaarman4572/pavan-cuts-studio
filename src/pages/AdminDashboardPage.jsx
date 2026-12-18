@@ -1499,6 +1499,70 @@ export default function AdminDashboardPage() {
                       className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
                     />
                   </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Copyright Text
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.copyright_text || ''}
+                      onChange={(e) => setSettings({ ...settings, copyright_text: e.target.value })}
+                      placeholder="© {year} Pavan Cuts Studio. All rights reserved."
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Developer Credit Prefix
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.developer_label || ''}
+                      onChange={(e) => setSettings({ ...settings, developer_label: e.target.value })}
+                      placeholder="Developed by"
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      Developer / Agency Name
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.developer_name || ''}
+                      onChange={(e) => setSettings({ ...settings, developer_name: e.target.value })}
+                      placeholder="AM Developers"
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      AM Developers Website URL
+                    </label>
+                    <input
+                      type="url"
+                      value={settings.developer_website_url || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, developer_website_url: e.target.value })
+                      }
+                      placeholder="https://amdevelopers.com"
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono-code mb-1 block text-[11px] uppercase text-zinc-300">
+                      AM Developers Instagram URL
+                    </label>
+                    <input
+                      type="url"
+                      value={settings.developer_instagram_url || ''}
+                      onChange={(e) =>
+                        setSettings({ ...settings, developer_instagram_url: e.target.value })
+                      }
+                      placeholder="https://instagram.com/amdevelopers"
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white"
+                    />
+                  </div>
                 </div>
               </div>
 

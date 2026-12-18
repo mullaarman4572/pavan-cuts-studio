@@ -91,6 +91,12 @@ const DEFAULT_SETTINGS = {
   hero_showreel_label: 'Watch Showreel',
   hero_showreel_sublabel: '9:16 REELS • 60FPS',
   footer_tagline: 'CapCut Pro & Cinematic Reels Studio',
+  copyright_text: '© {year} Pavan Cuts Studio. All rights reserved.',
+  developer_label: 'Developed by',
+  developer_name: 'AM Developers',
+  developer_website_url: 'https://am-developers.onrender.com/',
+  developer_instagram_url:
+    'https://www.instagram.com/am_developer.official?utm_source=ig_web_button_share_sheet&bqrl=ZDNlZDc0MzIxNw==',
   whatsapp_booking_intro: 'Hi {editor_name}, I would like to book a video edit!',
   ticker_items: [
     'CAR DELIVERY REELS',
